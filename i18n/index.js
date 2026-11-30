@@ -19,6 +19,7 @@ i18n.use(initReactI18next).init({
   },
   lng: 'fa',
   fallbackLng: 'fa',
+  nsSeparator: false,
   interpolation: { escapeValue: false },
 });
 

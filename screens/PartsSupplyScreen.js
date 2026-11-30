@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, ImageBackground, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Dropdown } from 'react-native-element-dropdown';
 import Footer from './Footer';
+import { useTranslation } from 'react-i18next';
 import NewStyles from '@styles/NewStyles';
 import ScreenTitle from '@components/ScreenTitle';
 import { themeColor10, themeColor4 } from '@theme/Color';
@@ -10,6 +11,7 @@ import { createDirectionalStyles } from '@styles/directionalStyles';
 
 
 export default function PartsSupplyScreen() {
+  const { t } = useTranslation();
   const [category, setCategory] = useState(null);
   const [condition, setCondition] = useState('آکبند');
   const [newCount, setNewCount] = useState(1);
@@ -55,10 +57,10 @@ export default function PartsSupplyScreen() {
               selectedTextStyle={styles.selectedTextStyle}
               inputSearchStyle={styles.inputSearchStyle}
               itemTextStyle={NewStyles.text10}
-              data={categories}
+              data={categories.map(item => ({ ...item, displayLabel: t(item.label, { defaultValue: item.label }) }))}
               search
               maxHeight={300}
-              labelField="label"
+              labelField="displayLabel"
               valueField="label"
               placeholder="انتخاب کنید"
               searchPlaceholder="جستجو..."

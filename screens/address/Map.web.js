@@ -17,7 +17,7 @@ import { fetchAddresses, setLatitude, setLongitude } from '@slices/addressSlice'
 import { fetchRadii } from '@slices/radiusSlice';
 import { uri } from '@services/URL';
 import axios from 'axios';
-import { showToastOrAlert } from '@helpers/Common';
+import { showToastOrAlert, convertToEnglish } from '@helpers/Common';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,7 +34,25 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
     return R * c; // فاصله بر حسب متر
 };
 
+const ADDRESS_FIELDS = [
+    'title', 'fname', 'lname', 'telephone', 'mobile',
+    'city', 'region', 'region_id', 'address', 'unit', 'number', 'floor',
+    'latitude', 'longitude',
+];
+const NUMERIC_STRING_FIELDS = new Set(['region', 'unit', 'number', 'floor', 'mobile', 'telephone']);
+
+const buildPayload = (address) =>
+    ADDRESS_FIELDS.reduce((payload, key) => {
+        if (address?.[key] !== undefined && address?.[key] !== null && address?.[key] !== '') {
+            payload[key] = NUMERIC_STRING_FIELDS.has(key)
+                ? convertToEnglish(String(address[key]))
+                : address[key];
+        }
+        return payload;
+    }, {});
+
 export default function Map({ route, navigation }) {
+    const isPicker = route?.params?.mode === 'picker';
 
     const { t } = useTranslation();
     const dispatch = useDispatch();
@@ -103,6 +121,10 @@ export default function Map({ route, navigation }) {
     };
 
     const submitAddress = async () => {
+        if (isPicker) {
+            navigation.goBack();
+            return;
+        }
         setLoading(true);
         try {
 
@@ -128,13 +150,13 @@ export default function Map({ route, navigation }) {
                 }
             }
 
-            const response = await axios.post(`${uri}/addresses`, address, {
+            const response = await axios.post(`${uri}/addresses`, buildPayload(address), {
                 headers: {
                     'Accept': 'application/json',
                     'Authorization': `Bearer ${token}`
                 }
             })
-            if (response.status === 201) {
+            if (response.status === 200 || response.status === 201) {
                 showToastOrAlert(response?.data?.message || t('Address successfully registered'))
                 dispatch(fetchAddresses(token));
                 if (Platform.OS == 'web') {

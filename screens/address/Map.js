@@ -13,7 +13,7 @@ import { fetchAddresses, setAddress, setCity, setRegion } from '@slices/addressS
 import { fetchRadii } from '@slices/radiusSlice';
 import { uri } from '@services/URL';
 import { distanceInMeters } from '@services/neshan';
-import { showToastOrAlert } from '@helpers/Common';
+import { showToastOrAlert, convertToEnglish } from '@helpers/Common';
 import NeshanMap from './NeshanMap';
 
 /**
@@ -29,6 +29,7 @@ const ADDRESS_FIELDS = [
   'mobile',
   'city',
   'region',
+  'region_id',
   'address',
   'unit',
   'number',
@@ -37,10 +38,14 @@ const ADDRESS_FIELDS = [
   'longitude',
 ];
 
+const NUMERIC_STRING_FIELDS = new Set(['region', 'unit', 'number', 'floor', 'mobile', 'telephone']);
+
 const buildPayload = (address) =>
   ADDRESS_FIELDS.reduce((payload, key) => {
     if (address?.[key] !== undefined && address?.[key] !== null && address?.[key] !== '') {
-      payload[key] = address[key];
+      payload[key] = NUMERIC_STRING_FIELDS.has(key)
+        ? convertToEnglish(String(address[key]))
+        : address[key];
     }
     return payload;
   }, {});

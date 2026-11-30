@@ -26,7 +26,7 @@ import CustomStatusBar from '@components/CustomStatusBar';
 import ScreenHeaders from '@components/ScreenHeaders';
 import { authAPI } from '@services/Api';
 import TokenManager from '@services/TokenManager';
-import { setToken } from '@slices/authSlice';
+import { setToken, setUserType } from '@slices/authSlice';
 import { fetchUser } from '@slices/userSlice';
 import { showToastOrAlert, formatTime } from '@helpers/Common';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -126,9 +126,11 @@ export default function RegistrationVerificationScreen({ route, navigation }) {
         if (response.data?.token) {
           // Use TokenManager for consistent token storage
           await TokenManager.saveAuthData(response.data.token, response.data.user);
+          await AsyncStorage.setItem('user_type', 'individual');
 
           // Update Redux store
           dispatch(setToken(response.data.token));
+          dispatch(setUserType('individual'));
           dispatch(fetchUser(response.data.token));
         }
 

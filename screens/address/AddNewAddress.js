@@ -7,8 +7,9 @@ import { Ionicons } from '@expo/vector-icons';
 import NewStyles from '@styles/NewStyles';
 import { colors, themeColor0, themeColor3, themeColor6, themeColor4 } from '@theme/Color';
 import Button from '@components/Button';
+import LocationPicker from '@components/LocationPicker';
 import { uri } from '@services/URL';
-import { setAddress, setCity, setRegion, setTitle, setFname, setLname, setTelephone, setMobile, setUnit, setNumber, setFloor } from '@slices/addressSlice';
+import { setAddress, setCity, setRegion, setRegionId, setTitle, setFname, setLname, setTelephone, setMobile, setUnit, setNumber, setFloor, setLatitude, setLongitude } from '@slices/addressSlice';
 import { convertToEnglish, showToastOrAlert, langIsRTL } from '@helpers/Common';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeaders from '@components/ScreenHeaders';
@@ -33,6 +34,9 @@ export default function AddNewAddress({ navigation }) {
     const token = useSelector((state) => state?.auth?.token)
     const address = useSelector(state => state?.address);
     const hasPickedLocation = Number.isFinite(address?.latitude) && Number.isFinite(address?.longitude);
+    const [selectedProvince, setSelectedProvince] = useState(null);
+    const [selectedCity, setSelectedCity] = useState(null);
+    const [selectedRegion, setSelectedRegion] = useState(null);
 
     // فرم یک بار در زمانِ باز شدنِ صفحه خالی می‌شود — نه در هر focus.
     // با useFocusEffect، برگشتن از نقشه (که این صفحه را unmount نمی‌کند) باعث
@@ -41,11 +45,17 @@ export default function AddNewAddress({ navigation }) {
         dispatch(setTitle(''));
         dispatch(setFname(''));
         dispatch(setLname(''));
+        dispatch(setUnit(''));
+        dispatch(setNumber(''));
+        dispatch(setFloor(''));
         dispatch(setTelephone(''));
         dispatch(setMobile(''));
         dispatch(setCity('تهران'));
         dispatch(setRegion(''));
+        dispatch(setRegionId(null));
         dispatch(setAddress(''));
+        dispatch(setLatitude(null));
+        dispatch(setLongitude(null));
     }, [dispatch]);
 
     return (
@@ -155,36 +165,28 @@ export default function AddNewAddress({ navigation }) {
 
                     </View>
 
-                    <View style={styles.row}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={NewStyles.text}>
-                                {t('Region')}
-                                <Text style={styles.required}>* </Text>
-                            </Text>
-                            <TextInput
-                                style={[NewStyles.textInput, NewStyles.text10, NewStyles.border10]}
-                                placeholder={t('Region')}
-                                keyboardType="phone-pad"
-                                placeholderTextColor={themeColor3.bgColor(1)}
-                                value={address?.region}
-                                onChangeText={(text) => { dispatch(setRegion(text)) }}
-                            />
-                        </View>
-                        {/* <View style={{ flex: 1 }}>
-                            <Text style={NewStyles.text}>
-                                {t('City')}
-                                <Text style={styles.required}>* </Text>
-                            </Text>
-                            <TextInput
-                                style={[NewStyles.textInput, NewStyles.text10, NewStyles.border10]}
-                                placeholder={t('City')}
-                                keyboardType='default'
-                                editable={false}
-                                placeholderTextColor={themeColor3.bgColor(1)}
-                                value={address?.city}
-                                onChangeText={(text) => { dispatch(setCity(text)) }}
-                            />
-                        </View> */}
+                    <View style={{ marginTop: 4 }}>
+                        <Text style={NewStyles.text}>
+                            {t('City')} / {t('Region')}
+                            <Text style={styles.required}>* </Text>
+                        </Text>
+                        <LocationPicker
+                            selectedProvince={selectedProvince}
+                            selectedCity={selectedCity}
+                            selectedRegion={selectedRegion}
+                            onProvinceChange={(province) => {
+                                setSelectedProvince(province);
+                            }}
+                            onCityChange={(city) => {
+                                setSelectedCity(city);
+                                dispatch(setCity(city?.title || ''));
+                            }}
+                            onRegionChange={(region) => {
+                                setSelectedRegion(region);
+                                dispatch(setRegion(region?.code != null ? String(region.code) : (region?.title || '')));
+                                dispatch(setRegionId(region?.id ?? null));
+                            }}
+                        />
                     </View>
                     <View style={[NewStyles.row, { gap: 10 }]}>
 
@@ -255,10 +257,6 @@ export default function AddNewAddress({ navigation }) {
                             showToastOrAlert(t('Please fill in all the required fields.'))
                             return;
                         };
-                        if (Number(convertToEnglish(address?.region)) > 22) {
-                            showToastOrAlert(t('You can only choose from twenty-two regions.'))
-                            return;
-                        }
                         navigation.replace('Map')
                     }
                     } />

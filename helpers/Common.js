@@ -293,9 +293,11 @@ export const hexToRgb = (hex) => {
 export const cleanText = (text) => text?.replace(/<br\s*\/?>/gi, "\n")?.replace(/<\/?li>/gi, "\n")?.replace(/(<([^>]+)>)/gi, "")?.replace(/\&nbsp;/g, '')?.replace(/\&ldquo;/g, '')?.replace(/\&rdquo;/g, '')?.replace(/\&hellip;/g, '')?.replace(/\&zwnj;/g, '‌')?.replace(/\&raquo;/g, '')?.replace(/\&laquo;/g, '')?.replace(/\&quot;/g, '');
 
 export const showToastOrAlert = (message) => {
+  const text = String(message ?? '').trim();
+  if (!text) return;
   Platform.OS === "android"
-    ? ToastAndroid.show(message, ToastAndroid.SHORT)
-    : alert(message);
+    ? ToastAndroid.show(text, ToastAndroid.LONG)
+    : alert(text);
 };
 
 // Validation functions for forgot password
@@ -620,11 +622,13 @@ export const showAlert = (title, message, buttons = []) => {
     // in the app that may call Alert.alert directly — everywhere else must go
     // through showAlert() so the web path is not silently a no-op.
     /* eslint-disable no-restricted-properties */
+    const safeTitle = String(title ?? '');
+    const safeMessage = String(message ?? '');
     if (!buttons || buttons.length === 0) {
       // Add default "OK" button for simple alerts
-      Alert.alert(title, message, [{ text: 'باشه', style: 'default' }]);
+      Alert.alert(safeTitle, safeMessage, [{ text: 'باشه', style: 'default' }]);
     } else {
-      Alert.alert(title, message, buttons);
+      Alert.alert(safeTitle, safeMessage, buttons);
     }
     /* eslint-enable no-restricted-properties */
   }

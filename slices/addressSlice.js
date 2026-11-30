@@ -37,6 +37,7 @@ export const addressSlice = createSlice({
         mobile: '',
         city: 'تهران',
         region: '',
+        region_id: null,
         address: '',
         latitude: null,
         longitude: null
@@ -87,6 +88,9 @@ export const addressSlice = createSlice({
         setRegion: (state, action) => {
             state.region = action.payload;
         },
+        setRegionId: (state, action) => {
+            state.region_id = action.payload;
+        },
         setAddress: (state, action) => {
             state.address = action.payload;
         },
@@ -96,14 +100,29 @@ export const addressSlice = createSlice({
         setLongitude: (state, action) => {
             state.longitude = action.payload;
         },
+        setLocation: (state, action) => {
+            if (action.payload && typeof action.payload === 'object') {
+                if ('latitude' in action.payload) state.latitude = action.payload.latitude;
+                if ('longitude' in action.payload) state.longitude = action.payload.longitude;
+            }
+        },
+        setAddressFields: (state, action) => {
+            if (action.payload && typeof action.payload === 'object') {
+                Object.assign(state, action.payload);
+            }
+        },
         emptyAddress: (state) => {
             state.title = '';
             state.fname = '';
             state.lname = '';
+            state.unit = '';
+            state.number = '';
+            state.floor = '';
             state.telephone = '';
             state.mobile = '';
-            state.city = '';
+            state.city = 'تهران';
             state.region = '';
+            state.region_id = null;
             state.address = '';
             state.latitude = null;
             state.longitude = null;
@@ -111,6 +130,6 @@ export const addressSlice = createSlice({
     }
 })
 
-export const { setTitle, setFname, setLname, setTelephone, setMobile, setCity, setRegion, setAddress, setLatitude, setLongitude, emptyAddress, setUnit, setNumber, setFloor } = addressSlice.actions
+export const { setTitle, setFname, setLname, setTelephone, setMobile, setCity, setRegion, setRegionId, setAddress, setLatitude, setLongitude, setLocation, setAddressFields, emptyAddress, setUnit, setNumber, setFloor } = addressSlice.actions
 
 export default addressSlice.reducer
