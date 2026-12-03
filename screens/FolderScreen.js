@@ -1,3 +1,4 @@
+import ActiveOrderProgress from '@components/ActiveOrderProgress';
 import { SYSTEMATIC_CATEGORIES, resolveSystematicCategoryId } from '@org/systematicFlows';
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -118,6 +119,7 @@ function FolderScreen({ navigation }) {
 
           </ScrollView>
         </View>
+        <ActiveOrderProgress navigation={navigation} />
         <ScrollView style={{flex:1}} contentContainerStyle={{width:230,maxWidth:'100%',alignSelf:'flex-start',flexDirection:'row',flexWrap:'wrap',gap:10,paddingHorizontal:10,paddingBottom:100}}>
 
           <TouchableOpacity style={[styles.button, NewStyles.center, { justifyContent: 'flex-start' }]} onPress={() => {

@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 
+import ActiveOrderProgress from '@components/ActiveOrderProgress';
 import HintBadge from '@components/HintBadge';
 import ScreenHeaders from '@components/ScreenHeaders';
 import CustomStatusBar from '@components/CustomStatusBar';
@@ -65,6 +66,8 @@ const List = ({ navigation }) => {
         <View style={styles.logoWrapper}>
           <Image source={require('@assets/logo.png')} style={NewStyles.logo} />
         </View>
+
+        <ActiveOrderProgress navigation={navigation} />
 
         {/* کاشی «جامع» بالا و «سیستماتیک» پایین آن، هر دو در مرکز صفحه */}
         <View style={styles.grid}>

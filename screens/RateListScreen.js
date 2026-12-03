@@ -1,3 +1,4 @@
+import { useMenu } from '@contexts/MenuContext';
 import useRealtimeRefresh from '../hooks/useRealtimeRefresh';
 // RateListScreen.js
 import React, { useState, useEffect } from 'react';
@@ -23,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 
 
 export default function RateListScreen({ route }) {
+  const { footerSpace } = useMenu();
   useRealtimeRefresh(["catalog"], () => fetchLetterRates());
 
   const { t } = useTranslation();
@@ -68,7 +70,7 @@ export default function RateListScreen({ route }) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true) }} />}
             renderItem={renderItem}
             keyExtractor={(item) => item.id.toString()}
-            contentContainerStyle={styles.container}
+            contentContainerStyle={[styles.container, { paddingBottom: 16 + footerSpace }]}
           />
         </View>
 
@@ -80,8 +82,7 @@ export default function RateListScreen({ route }) {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    paddingBottom: 100
+    paddingHorizontal: 20
   },
   title: {
     textAlign: 'center',

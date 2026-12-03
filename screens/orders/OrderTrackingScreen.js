@@ -2,6 +2,7 @@ import { OrderTouchable as TouchableOpacity } from '@components/OrderReadOnlyCon
 // screens/OrderTrackingScreen.js
 
 import React from 'react';
+import { useSelector } from 'react-redux';
 import {
   View,
   Text,
@@ -16,6 +17,8 @@ import ScreenHeaders from '@components/ScreenHeaders';
 import { themeColor0, themeColor4 } from '@theme/Color';
 
 export default function OrderTrackingScreen({ navigation, route }) {
+  const userType = useSelector((state) => state.auth.userType);
+  const home = userType === 'organization' ? 'List' : 'FolderScreen';
   // دریافت اطلاعات سفارش از route params.
   // اگر پارامتری نبود، به جای داده‌ی نمونه، جای خالی نمایش داده می‌شود.
   const orderData = {
@@ -38,7 +41,7 @@ export default function OrderTrackingScreen({ navigation, route }) {
     // به لیست برو برای ثبت سفارش جدید و stack را پاک کن
     navigation.reset({
       index: 0,
-      routes: [{ name: 'List' }],
+      routes: [{ name: home }],
     });
   };
 
@@ -46,7 +49,7 @@ export default function OrderTrackingScreen({ navigation, route }) {
     // به لیست برو و stack را پاک کن
     navigation.reset({
       index: 0,
-      routes: [{ name: 'List' }],
+      routes: [{ name: home }],
     });
   };
   return (

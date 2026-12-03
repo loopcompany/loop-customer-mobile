@@ -62,9 +62,42 @@ export default function AppUpdateProvider({ children, app = 'customer' }) {
     return () => { alive.current = false; appState.remove(); subscription?.remove(); unsubscribe?.(); client?.stop(); };
   }, [app, native, desktop]);
 
+  useEffect(() => {
+    if (!native?.getDownloadState || !release || !['available', 'downloading'].includes(status)) return undefined;
+    let active = true;
+    let busy = false;
+    const sync = async () => {
+      if (busy || AppState.currentState === 'background') return;
+      busy = true;
+      try {
+        const value = await native.getDownloadState(release);
+        if (!active || value.status === 'available') return;
+        setProgress(value.progress);
+        updateState(value.status);
+      } catch {
+        if (active) updateState('error');
+      } finally {
+        busy = false;
+      }
+    };
+    sync();
+    const timer = status === 'downloading' ? setInterval(sync, 1000) : null;
+    return () => { active = false; if (timer) clearInterval(timer); };
+  }, [native, release, status]);
+
   const download = async () => {
     updateState('downloading'); setProgress(0);
-    try { if (desktop) await desktop.download(); else await native.downloadUpdate(release); updateState('ready'); if (alive.current) setVisible(true); }
+    try {
+      if (desktop) await desktop.download();
+      else if (native.getDownloadState) {
+        const result = await native.downloadUpdate(release);
+        if (alive.current) setProgress(result.progress);
+        updateState(result.status);
+        return;
+      } else await native.downloadUpdate(release);
+      updateState('ready');
+      if (alive.current) setVisible(true);
+    }
     catch { updateState('error'); }
   };
   const install = async () => {

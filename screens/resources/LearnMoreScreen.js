@@ -17,7 +17,7 @@ import AccordionItem from '@components/AccordionItem';
 
 export default function LearnMoreScreen() {
   useRealtimeRefresh(["catalog"], () => loadFaqs());
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [faqs, setFaqs] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -25,7 +25,7 @@ export default function LearnMoreScreen() {
 
   useEffect(() => {
     loadFaqs();
-  }, [isRefreshing]);
+  }, [isRefreshing, i18n.language]);
 
   const loadFaqs = async () => {
     try {

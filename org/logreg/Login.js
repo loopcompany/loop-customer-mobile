@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,7 +49,12 @@ const Login = ({ navigation }) => {
     return result;
   };
 
-  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha());
+  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha);
+  useFocusEffect(React.useCallback(() => {
+    setDisplayedCaptcha(generateCaptcha());
+    setSecurityCode('');
+  }, []));
+
 
   // "Remember password": restore the saved credentials so the form comes back
   // pre-filled. Nothing read these keys before, which is why ticking the box

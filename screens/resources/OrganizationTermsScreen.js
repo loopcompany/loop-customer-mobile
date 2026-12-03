@@ -8,7 +8,6 @@ import ScreenHeaders from '@components/ScreenHeaders';
 import { themeColor0, themeColor1, themeColor4, themeColor10 } from '@theme/Color';
 import { infoAPI } from '@services/Api';
 import { showToastOrAlert } from '@helpers/Common';
-import BlankScreen from '@components/BlankScreen';
 import { RefreshControl } from 'react-native';
 import Loader from '@components/Loader';
 import AccordionItem from '@components/AccordionItem';
@@ -18,14 +17,14 @@ import { termsPdfUrl } from '@services/URL';
 
 export default function OrganizationTermsScreen() {
   useRealtimeRefresh(["catalog"], () => loadTerms());
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [terms, setTerms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [expandedItems, setExpandedItems] = useState({});
   useEffect(() => {
     loadTerms();
-  }, [isRefreshing]);
+  }, [isRefreshing, i18n.language]);
 
   const loadTerms = async () => {
     try {
@@ -69,11 +68,6 @@ export default function OrganizationTermsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.termsContainer}
         renderItem={renderTermItem}
-        ListEmptyComponent={() => {
-          return (
-            <BlankScreen />
-          )
-        }}
         ListFooterComponent={() => {
           return (
             <Button

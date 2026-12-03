@@ -1,3 +1,5 @@
+import OrganizationEditRequestForm from '@components/OrganizationEditRequestForm';
+import Button from '@components/Button';
 import useProfileRelogin from '@hooks/useProfileRelogin';
 import AddressBuildingFields from '@components/AddressBuildingFields';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -15,7 +17,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import ProfilePhotoControls from '@components/ProfilePhotoControls';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
@@ -46,9 +48,15 @@ const OrganizationProfile = () => {
   const styles = useMemo(() => createLocalStyles(NewStyles, isRTL), [NewStyles, isRTL]);
   // Form states - مطابق با فیلدهای ثبت‌نام
   const [profileImage, setProfileImage] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(false);
+  const [removeProfileImage, setRemoveProfileImage] = useState(false);
   const [organizationName, setOrganizationName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [editRequest, setEditRequest] = useState(null);
+  const [showEditRequest, setShowEditRequest] = useState(false);
+  const [organizationNationalId, setOrganizationNationalId] = useState('');
+  const [registrationNumber, setRegistrationNumber] = useState('');
+  const [economicCode, setEconomicCode] = useState('');
   const [savedMainData, setSavedMainData] = useState(null);
 
   const [agentName, setAgentName] = useState('');
@@ -81,13 +89,17 @@ const OrganizationProfile = () => {
   const [errors, setErrors] = useState({});
   const [datePickerModal, setDatePickerModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const canEditLockedField = (field) => isEditing && editRequest?.status === 'approved'
+    && (savedMainData?.unlocked_fields ?? savedMainData?.locked_fields ?? []).includes(field);
 
   useEffect(() => {
-    loadOrganizationProfile();
-  }, []);
+    const controller = new AbortController();
+    loadOrganizationProfile(controller.signal);
+    return () => controller.abort();
+  }, [token]);
 
   // بارگذاری اطلاعات پروفایل
-  const loadOrganizationProfile = async () => {
+  const loadOrganizationProfile = async (signal) => {
     try {
       setLoadingProfile(true);
 
@@ -99,6 +111,7 @@ const OrganizationProfile = () => {
 
 
       const response = await axios.get(`${uri}/organization/profile`, {
+        signal,
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
@@ -106,88 +119,55 @@ const OrganizationProfile = () => {
       });
 
 
-      if (response.data.status === 'success') {
-        if(await profileRelogin(response.data)) return;
-        const data = response.data.data;
-        setEditRequest(data?.edited_organization)
-        setSavedMainData(data)
-        setOrganizationName(data.organization_name || '');
-        setBusinessName(data.business_name || '');
-        setAgentName(data.agent_name || '');
-        setAgentPhone(data.agent_phone || '');
-        setHistory(data.history || '');
-        setFamilyName(data.manager_full_name || '');
-        setNationalCode(data.manager_national_code || '');
-
-        if (data.manager_mobile) {
-          setMobileNumber(data.manager_mobile);
-        } else {
-
-          const orgData = await AsyncStorage.getItem('organizationData');
-          if (orgData) {
-            const savedData = JSON.parse(orgData);
-            if (savedData.manager_mobile) {
-              setMobileNumber(savedData.manager_mobile);
-            }
-          }
-
-
-        }
-
-        setOrganizationPhoneNumber(data.organization_phone || '');
-        setBirthDate(data.manager_birthdate || '');
-        setOrganizationEmail(data.organization_email || '');
-        setCity(data.city || '');
-        setRegion(data.region_id || '');
-        setOrganizationAddress(data.organization_address || '');
-        setBuilding({work_number:data.work_number??'',work_unit:data.work_unit??'',work_floor:data.work_floor??''});
-        setOrganizationPostalCode(data.postal_code || '');
-
-        if (data.profile_image) {
-
-          // بررسی: آیا URL کامل است؟
-          const isFullUrl = data.profile_image.startsWith('http');
-
-          const imageUrl = isFullUrl ? data.profile_image : `${imageUri}/${data.profile_image}`;
-          setProfileImage({ uri: imageUrl, uploaded: true });
-        } else {
-        }
-
-      } else {
-      }
-    } catch (error) {
-
-    } finally {
-      setLoadingProfile(false);
-    }
-  };
-
-  // انتخاب تصویر پروفایل
-  const pickImage = async () => {
-    try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (permissionResult.granted === false) {
-        showAlert(t('Error'), t('Gallery access is required.'));
+      if (signal?.aborted) return;
+      if (response.data?.status !== 'success' || !response.data.data) {
+        showAlert(t('Error'), t('Error communicating with server'));
         return;
       }
+      if (await profileRelogin(response.data) || signal?.aborted) return;
+      const data = response.data.data;
+      setRemoveProfileImage(false);
+      setEditRequest(data.edit_request);
+      setSavedMainData(data);
+      setOrganizationNationalId(String(data.melicode ?? ''));
+      setRegistrationNumber(String(data.registration_number ?? ''));
+      setEconomicCode(String(data.economic_code ?? ''));
+      setOrganizationName(data.organization_name || '');
+      setBusinessName(data.business_name || '');
+      setAgentName(data.agent_name || '');
+      setAgentPhone(data.agent_phone || '');
+      setHistory(data.history || '');
+      setFamilyName(data.manager_full_name || '');
+      setNationalCode(data.manager_national_code || '');
 
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
+      setOrganizationPhoneNumber(data.organization_phone || '');
+      setBirthDate(data.manager_birthdate || '');
+      setOrganizationEmail(data.organization_email || '');
+      setCity(data.city || '');
+      setRegion(String(data.region ?? ''));
+      setOrganizationAddress(data.organization_address || '');
+      setBuilding({work_number:data.work_number??'',work_unit:data.work_unit??'',work_floor:data.work_floor??''});
+      setOrganizationPostalCode(data.postal_code || '');
 
+      const imagePath = typeof data.profile_image === 'string' ? data.profile_image : '';
+      const imageUrl = imagePath.startsWith('http') ? imagePath : `${imageUri}/${imagePath}`;
+      setProfileImage(imagePath ? { uri: imageUrl, uploaded: true } : null);
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const selectedImage = result.assets[0];
-
-        setProfileImage(selectedImage);
-      } else {
+      let managerMobile = String(data.manager_mobile ?? '');
+      if (!managerMobile) {
+        // A legacy cache is optional once the server profile has loaded.
+        try {
+          const cached = JSON.parse(await AsyncStorage.getItem('organizationData'));
+          managerMobile = String(cached?.manager_mobile ?? '');
+        } catch {
+          // An unreadable cache does not invalidate the profile.
+        }
       }
-    } catch (error) {
-      showAlert(t('Error'), t('Error selecting image'));
+      if (!signal?.aborted) setMobileNumber(managerMobile);
+    } catch {
+      if (!signal?.aborted) showAlert(t('Error'), t('Error communicating with server'));
+    } finally {
+      if (!signal?.aborted) setLoadingProfile(false);
     }
   };
 
@@ -203,76 +183,53 @@ const OrganizationProfile = () => {
         return;
       }
 
-      // بررسی آیا عکس جدید داریم
-      const hasNewImage = profileImage && profileImage.uri && !profileImage.uri.startsWith('http');
-
-      let requestData;
-      let requestHeaders = {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/json',
+      const fields = {
+        agent_name: agentName,
+        agent_phone: agentPhone,
+        history,
+        organization_email: organizationEmail,
+        organization_phone: organizationPhoneNumber,
+        organization_address: organizationAddress,
+        city,
+        region,
+        postal_code: organizationPostalCode,
+        ...building,
       };
+      const lockedFields = {
+        organization_name: organizationName,
+        business_name: businessName,
+        manager_full_name: familyName,
+        manager_national_code: nationalCode,
+        manager_mobile: mobileNumber,
+        manager_birthdate: birthDate,
+        melicode: organizationNationalId,
+        registration_number: registrationNumber,
+        economic_code: economicCode,
+      };
+      const unlockedEntries = Object.entries(lockedFields).filter(([key]) => canEditLockedField(key));
+      const payload = Object.fromEntries([...Object.entries(fields), ...unlockedEntries]
+        .filter(([key, value]) => String(value ?? '') !== String(savedMainData?.[key] ?? '')));
 
-      if (hasNewImage) {
+      let requestData = payload;
+      const requestHeaders = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+      if (profileImage?.uri && !profileImage.uploaded) {
         const formData = new FormData();
-
-        const uriParts = profileImage.uri.split('.');
-        const fileType = uriParts[uriParts.length - 1];
-
-        formData.append('profile_image', {
-          uri: profileImage.uri,
-          name: `profile.${fileType}`,
-          type: `image/${fileType}`,
-        });
-
-        formData.append('organization_name', organizationName);
-        formData.append('business_name', businessName);
-        formData.append('agent_name', agentName);
-        formData.append('agent_phone', agentPhone);
-        formData.append('history', history);
-        formData.append('organization_email', organizationEmail);
-        formData.append('organization_phone', organizationPhoneNumber);
-        formData.append('organization_address', organizationAddress);
-        Object.entries(building).forEach(([key,value])=>formData.append(key,String(value)));
-        formData.append('manager_full_name', familyName);
-        formData.append('city', city);
-        formData.append('region', region);
-        formData.append('postal_code', organizationPostalCode);
-
-        if (birthDate) {
-          // Backend تاریخ شمسی می‌خواد (مثلاً 1370/01/01)
-          formData.append('manager_birthdate', birthDate);
+        Object.entries(payload).forEach(([key, value]) => formData.append(key, String(value ?? '')));
+        const fileName = profileImage.fileName || 'profile.jpg';
+        if (Platform.OS === 'web') {
+          formData.append('profile_image', profileImage.file || await (await fetch(profileImage.uri)).blob(), fileName);
+        } else {
+          formData.append('profile_image', {
+            uri: profileImage.uri,
+            name: fileName,
+            type: profileImage.mimeType || 'image/jpeg',
+          });
+          requestHeaders['Content-Type'] = 'multipart/form-data';
         }
-
         requestData = formData;
-        requestHeaders['Content-Type'] = 'multipart/form-data';
-      } else {
-        const jsonData = {
-          organization_name: organizationName,
-          business_name: businessName,
-          agent_name: agentName,
-          agent_phone: agentPhone,
-          history: history,
-          organization_email: organizationEmail,
-          organization_phone: organizationPhoneNumber,
-          organization_address: organizationAddress,
-          ...building,
-          manager_full_name: familyName,
-          city: city,
-          region: region,
-          postal_code: organizationPostalCode,
-        };
-
-        if (birthDate) {
-          // Backend تاریخ شمسی می‌خواد (مثلاً 1370/01/01)
-          jsonData.manager_birthdate = birthDate;
-
-        }
-
-        requestData = jsonData;
-        requestHeaders['Content-Type'] = 'application/json';
+      } else if (removeProfileImage) {
+        requestData = { ...payload, remove_profile_image: true };
       }
-
-
 
       // همیشه از POST استفاده کن
       const response = await axios.post(
@@ -437,64 +394,19 @@ const OrganizationProfile = () => {
             {
               editRequest &&
               <View style={[{ backgroundColor: themeColor4.bgColor(1) }, NewStyles.border100]}>
-                <View style={[{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: editRequest?.status == 0 ? themeColor11.bgColor(0.1) : editRequest?.status == 1 ? themeColor7.bgColor(0.1) : themeColor6.bgColor(0.1) }, NewStyles.border100]}>
-                  <Text style={[editRequest?.status == 0 ? NewStyles.text11 : editRequest?.status == 1 ? NewStyles.text7 : NewStyles.text6]}>{editRequest?.status == 0 ? t("Awaiting review of changes") : editRequest?.status == 1 ? t("Approved") : t("Rejected")}</Text>
+                <View style={[{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: editRequest.status === 'pending' ? themeColor11.bgColor(0.1) : editRequest.status === 'approved' ? themeColor7.bgColor(0.1) : themeColor6.bgColor(0.1) }, NewStyles.border100]}>
+                  <Text style={[editRequest.status === 'pending' ? NewStyles.text11 : editRequest.status === 'approved' ? NewStyles.text7 : NewStyles.text6]}>{editRequest.status === 'pending' ? t("Awaiting review of changes") : t(editRequest.status_label)}</Text>
                 </View>
               </View>
             }
           </View>
           <TouchableOpacity
             onPress={() => {
-
-              if (editRequest && !isEditing) {
-                setOrganizationName(editRequest.organization_name || '');
-                setBusinessName(editRequest.business_name || '');
-                setAgentName(editRequest.agent_name || '');
-                setAgentPhone(editRequest.agent_phone || '');
-                setHistory(editRequest.history || '');
-                setFamilyName(editRequest.manager_full_name || '');
-                setOrganizationPhoneNumber(editRequest.organization_phone || '');
-                setBirthDate(editRequest.manager_birthdate || '');
-                setOrganizationEmail(editRequest.organization_email || '');
-                setCity(editRequest.city || '');
-                setRegion(editRequest.region_id || '');
-                setOrganizationAddress(editRequest.organization_address || '');
-                setOrganizationPostalCode(editRequest.postal_code || '');
-                // بررسی: آیا URL کامل است؟
-                if (editRequest?.profile_image) {
-
-                  const isFullUrl = editRequest.profile_image.startsWith('http');
-
-                  const imageUrl = isFullUrl ? editRequest.profile_image : `${imageUri}/${editRequest.profile_image}`;
-                  setProfileImage({ uri: imageUrl, uploaded: true });
-                }
-                setIsEditing(true);
-              } else if (isEditing) {
-                setOrganizationName(savedMainData.organization_name || '');
-                setBusinessName(savedMainData.business_name || '');
-                setAgentName(savedMainData.agent_name || '');
-                setAgentPhone(savedMainData.agent_phone || '');
-                setHistory(savedMainData.history || '');
-                setFamilyName(savedMainData.manager_full_name || '');
-                setOrganizationPhoneNumber(savedMainData.organization_phone || '');
-                setBirthDate(savedMainData.manager_birthdate || '');
-                setOrganizationEmail(savedMainData.organization_email || '');
-                setCity(savedMainData.city || '');
-                setRegion(savedMainData.region_id || '');
-                setOrganizationAddress(savedMainData.organization_address || '');
-                setOrganizationPostalCode(savedMainData.postal_code || '');
-                // بررسی: آیا URL کامل است؟
-                if (savedMainData?.profile_image) {
-
-                  const isFullUrl = savedMainData.profile_image.startsWith('http');
-
-                  const imageUrl = isFullUrl ? savedMainData.profile_image : `${imageUri}/${savedMainData.profile_image}`;
-                  setProfileImage({ uri: imageUrl, uploaded: true });
-                }
+              if (isEditing) {
                 setIsEditing(false);
-              } else if (!editRequest) {
-
-                setIsEditing(!isEditing);
+                loadOrganizationProfile();
+              } else {
+                setIsEditing(true);
               }
             }}
             style={styles.editButton}
@@ -505,17 +417,31 @@ const OrganizationProfile = () => {
               color={themeColor1.bgColor(1)}
             />
             <Text style={styles.editButtonText}>
-              {isEditing ? t('Cancel') : t("Edit request")}
+              {isEditing ? t('Cancel') : t('Edit')}
             </Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.formContainer}>
+          {showEditRequest ? (
+            <OrganizationEditRequestForm
+              token={token}
+              ui={NewStyles}
+              onCancel={() => setShowEditRequest(false)}
+              onSaved={(request) => {
+                setEditRequest(request);
+                setShowEditRequest(false);
+              }}
+            />
+          ) : !['pending', 'approved'].includes(editRequest?.status) && (
+            <Button title={t('Edit request')} onPress={() => setShowEditRequest(true)} />
+          )}
+
 
           {/* تصویر پروفایل */}
           <TouchableOpacity
-            onPress={isEditing ? pickImage : null}
-            disabled={!isEditing}
+            onPress={() => setPhotoPreview(true)}
+            disabled={!profileImage}
             style={styles.imageContainer}
           >
             {profileImage ? (
@@ -528,12 +454,20 @@ const OrganizationProfile = () => {
                 <Text style={{ fontSize: 40 }}>🏢</Text>
               </View>
             )}
-            {isEditing && (
-              <Text style={styles.imageText}>
-                {profileImage ? t('Change image') : t('Select image')}
-              </Text>
-            )}
           </TouchableOpacity>
+          <ProfilePhotoControls
+            uri={profileImage?.uri}
+            preview={photoPreview}
+            onClose={() => setPhotoPreview(false)}
+            onPick={isEditing ? (asset) => {
+              setProfileImage(asset);
+              setRemoveProfileImage(false);
+            } : undefined}
+            onRemove={() => {
+              setProfileImage(null);
+              setRemoveProfileImage(true);
+            }}
+          />
 
           {/* نام سازمان */}
           <View style={styles.fieldContainer}>
@@ -541,8 +475,8 @@ const OrganizationProfile = () => {
             <TextInput
               value={organizationName}
               onChangeText={setOrganizationName}
-              editable={isEditing}
-              style={[styles.input, !isEditing && styles.inputDisabled]}
+              editable={canEditLockedField('organization_name')}
+              style={[styles.input, !canEditLockedField('organization_name') && styles.inputDisabled]}
             />
           </View>
           <View style={styles.fieldContainer}>
@@ -550,10 +484,26 @@ const OrganizationProfile = () => {
             <TextInput
               value={businessName}
               onChangeText={setBusinessName}
-              editable={isEditing}
-              style={[styles.input, !isEditing && styles.inputDisabled]}
+              editable={canEditLockedField('business_name')}
+              style={[styles.input, !canEditLockedField('business_name') && styles.inputDisabled]}
             />
           </View>
+
+          {[
+            ['melicode', 'Organization national ID', organizationNationalId, setOrganizationNationalId],
+            ['registration_number', 'Registration number', registrationNumber, setRegistrationNumber],
+            ['economic_code', 'Economic code', economicCode, setEconomicCode],
+          ].map(([field, label, value, setter]) => (
+            <View style={styles.fieldContainer} key={field}>
+              <Text style={styles.label}>{t(label)}</Text>
+              <TextInput
+                value={value}
+                onChangeText={setter}
+                editable={canEditLockedField(field)}
+                style={[styles.input, !canEditLockedField(field) && styles.inputDisabled]}
+              />
+            </View>
+          ))}
 
           {/* نام مدیر */}
           <View style={styles.fieldContainer}>
@@ -561,8 +511,8 @@ const OrganizationProfile = () => {
             <TextInput
               value={familyName}
               onChangeText={setFamilyName}
-              editable={isEditing}
-              style={[styles.input, !isEditing && styles.inputDisabled]}
+              editable={canEditLockedField('manager_full_name')}
+              style={[styles.input, !canEditLockedField('manager_full_name') && styles.inputDisabled]}
             />
           </View>
 
@@ -571,8 +521,9 @@ const OrganizationProfile = () => {
             <Text style={styles.label}>{t('Manager national ID')}</Text>
             <TextInput
               value={nationalCode}
-              editable={false}
-              style={[styles.input, styles.inputDisabled]}
+              onChangeText={setNationalCode}
+              editable={canEditLockedField('manager_national_code')}
+              style={[styles.input, !canEditLockedField('manager_national_code') && styles.inputDisabled]}
             />
           </View>
 
@@ -581,8 +532,9 @@ const OrganizationProfile = () => {
             <Text style={styles.label}>{t('Manager mobile number')}</Text>
             <TextInput
               value={mobileNumber}
-              editable={false}
-              style={[styles.input, styles.inputDisabled]}
+              onChangeText={setMobileNumber}
+              editable={canEditLockedField('manager_mobile')}
+              style={[styles.input, !canEditLockedField('manager_mobile') && styles.inputDisabled]}
             />
           </View>
 
@@ -590,9 +542,9 @@ const OrganizationProfile = () => {
           <View style={styles.fieldContainer}>
             <Text style={styles.label}>{t('Manager date of birth')}</Text>
             <TouchableOpacity
-              onPress={isEditing ? () => setDatePickerModal(true) : null}
-              disabled={!isEditing}
-              style={[styles.input, !isEditing && styles.inputDisabled]}
+              onPress={canEditLockedField('manager_birthdate') ? () => setDatePickerModal(true) : null}
+              disabled={!canEditLockedField('manager_birthdate')}
+              style={[styles.input, !canEditLockedField('manager_birthdate') && styles.inputDisabled]}
             >
               <Text style={[styles.dateText, !birthDate && styles.placeholderText]}>
                 {birthDate || t('Select Date')}
@@ -684,7 +636,7 @@ const OrganizationProfile = () => {
               numberOfLines={3}
               style={[styles.input, styles.textArea, !isEditing && styles.inputDisabled]}
             />
-            <AddressBuildingFields kind="work" value={building} onChange={(key,value)=>setBuilding((prev)=>({...prev,[key]:value}))} />
+            <AddressBuildingFields kind="work" editable={isEditing} value={building} onChange={(key,value)=>setBuilding((prev)=>({...prev,[key]:value}))} />
           </View>
 
           {/* کد پستی */}

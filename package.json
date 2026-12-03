@@ -1,6 +1,6 @@
 {
   "name": "loop-customer-mobile",
-  "version": "1.0.5",
+  "version": "1.0.7",
   "description": "Loop (لوپ) — Expo/React Native customer app for the Loop home-service platform.",
   "private": true,
   "main": "index.js",

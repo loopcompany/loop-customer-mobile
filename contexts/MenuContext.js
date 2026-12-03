@@ -334,15 +334,13 @@ export const MenuProvider = ({ children }) => {
         }
     }, [userData?.account_type, userType, t]);
 
-    const accountDisplayName = useMemo(() => {
-        const isOrganizationAccount =
-            userType === 'organization' ||
-            (!!userData?.account_type && !INDIVIDUAL_ACCOUNT_TYPES.includes(userData.account_type));
-
-        return isOrganizationAccount
-            ? userData?.organization_name
-            : userData?.name;
-    }, [userType, userData?.account_type, userData?.organization_name, userData?.name]);
+    const isOrganizationAccount = userData?.account_type
+        ? !INDIVIDUAL_ACCOUNT_TYPES.includes(userData.account_type)
+        : userType === 'organization';
+    const accountDisplayName = isOrganizationAccount ? userData?.organization_name : userData?.name;
+    const accountIcon = isOrganizationAccount
+        ? require('@assets/avatars/company-tower.png')
+        : require('@assets/avatars/person-male.png');
 
 
     // صفحاتی که نباید Footer و Menu نمایش داده شود
@@ -413,19 +411,11 @@ export const MenuProvider = ({ children }) => {
     const menuItems = useMemo(() => {
 
         const baseMenuItems = [
-            { id: 1001, title: t('اسکن کارت تکنسین'), screen: 'TechnicianIdentity', image: require('@assets/icons/sections/account-menu.png') },
-            // { id: 24, title: t("Delete Account"), screen: null, action: () => { Linking.openURL(`${mainUri}/delete-account-request`) } },
-            // { id: 23, title: t("Submit order"), screen: "FolderScreen" },
-            // { id: 12, title: t("Lucky Wheel"), screen: "Club", apple_check: userData?.apple_check, image:`${imageUri}/userfolder/gift.png` },
-            // { id: 11, title: t("Think and Play"), screen: "GameMenu" },
-            { id: 7, title: t("User Account"), screen: userType === 'organization' ? 'OrganizationProfile' : 'Profile', image: require('@assets/icons/sections/account-menu.png') },
-            
-            
             { id: 3, title: t("Orders"), screen: "OrdersScreen", image: `${imageUri}/userfolder/Orders.png` },
             { id: 4, title: t("Transactions"), screen: "TransactionsScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/TransactionsScreen.png` },
             { id: 5, title: t("Canceled Orders"), screen: "CanceledOrdersScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/CanceledOrdersScreen.png` },
             { id: 6, title: t("Messages"), screen: "MessageScreen", image: `${imageUri}/userfolder/MessageScreen.png` },
-            { id: 8, title: 'سوابق توافق‌نامه‌ها', screen: "OrganizationContract", organizationOnly: true, image: `${imageUri}/userfolder/OrganizationContract.png` },
+            { id: 8, title: t('سوابق توافق‌نامه‌ها'), screen: "OrganizationContract", organizationOnly: true, image: `${imageUri}/userfolder/OrganizationContract.png` },
             { id: 9, title: t("Selected Addresses"), screen: "AddressScreen", image: `${imageUri}/userfolder/AddressScreen.png` },
             { id: 10, title: t("Training Course Registration"), screen: "TrainingRegistrationScreen", image: `${imageUri}/userfolder/TrainingRegistrationScreen.png` },
             { id: 23, title: t("Promotional codes"), screen: "UserDiscounts", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/Club.png` },
@@ -433,6 +423,7 @@ export const MenuProvider = ({ children }) => {
             { id: 14, title: t("Rate List"), screen: "RateCategory", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/RateCategory.png` },
             { id: 15, title: t("Report/Track Violation"), screen: "ViolationReportScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/ViolationReportScreen.png` },
             { id: 16, title: t("Feedback and Suggestions"), screen: "FeedbackSurveyScreen", image: `${imageUri}/userfolder/FeedbackSurveyScreen.png` },
+            { id: 12, title: t("جعبه جوایز"), screen: "Club", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/gift.png` },
             { id: 17, title: t("Warranty / Guarantee"), screen: "WarrantyScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/WarrantyScreen.png` },
             { id: 18, title: t("Note"), screen: "NotesScreen", image: `${imageUri}/userfolder/NotesScreen.png` },
             { id: 19, title: t("FAQ"), screen: "LearnMoreScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/LearnMoreScreen.png` },
@@ -442,6 +433,8 @@ export const MenuProvider = ({ children }) => {
                 screen: userType === 'organization' ? "OrganizationTermsScreen" : "AboutScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/AboutScreen.png`
             },
             { id: 21, title: t("Privacy"), screen: "PrivacyScreen", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/PrivacyScreen.png` },
+            { id: 7, title: t("User Account"), screen: isOrganizationAccount ? 'OrganizationProfile' : 'Profile', image: accountIcon },
+            { id: 1001, title: t('اسکن کارت تکنسین'), screen: 'TechnicianIdentity', image: require('@assets/icons/sections/account-menu.png') },
             { id: 22, title: t("Loop Wallet"), screen: "Increase", apple_check: userData?.apple_check, image: `${imageUri}/userfolder/Increase.png` },
         ];
 
@@ -452,7 +445,7 @@ export const MenuProvider = ({ children }) => {
             // Filter out organization-only items
             return baseMenuItems.filter(item => !item.organizationOnly);
         }
-    }, [userType, t, userData?.apple_check]);
+    }, [userType, isOrganizationAccount, accountIcon, t, userData?.apple_check]);
 
 
     const openMenu = useCallback(() => {
@@ -499,7 +492,7 @@ export const MenuProvider = ({ children }) => {
             }}
         >
             <Image
-                source={{ uri: `${item?.image}` }}
+                source={typeof item.image === 'string' ? { uri: item.image } : item.image}
                 style={[{ height: 50, width: 50 }]}
 
 
@@ -620,12 +613,12 @@ export const MenuProvider = ({ children }) => {
                     animationType="fade"
                 >
 
-                    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', paddingTop: insets.top, paddingBottom: insets.bottom }}><TouchableWithoutFeedback onPress={closeMenu}><View style={{ flex: 1 }} /></TouchableWithoutFeedback><View style={{ height: '65%', width: '78%', maxWidth: 380, alignSelf: 'flex-start', overflow: 'hidden', borderTopRightRadius: 16 }}>
+                    <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', paddingTop: insets.top, paddingBottom: insets.bottom }}><TouchableWithoutFeedback onPress={closeMenu}><View style={{ flex: 1 }} /></TouchableWithoutFeedback><View style={{ height: '88%', width: '78%', maxWidth: 380, alignSelf: 'flex-start', overflow: 'hidden', borderTopRightRadius: 16 }}>
                         <FlatList
                             ListHeaderComponent={() => {
                                 return (
                                     <View style={[{ backgroundColor: themeColor4.bgColor(1), padding: 15 }, NewStyles.center]}>
-                                        <Image source={require('@assets/icons/sections/account-menu.png')} style={styles.accountIcon} resizeMode="contain" />
+                                        <Image source={accountIcon} style={styles.accountIcon} resizeMode="contain" />
                                         {!!accountDisplayName && (
                                             <Text style={[NewStyles.title, styles.accountName]}>{accountDisplayName}</Text>
                                         )}

@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, Text, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Image, KeyboardAvoidingView, Platform, Linking } from 'react-native';
@@ -76,12 +77,14 @@ const Register = ({ navigation }) => {
     return result;
   };
 
-  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha());
-
-  // Initialize captcha on component mount
-  useEffect(() => {
+  const [displayedCaptcha, setDisplayedCaptcha] = useState(generateCaptcha);
+  useFocusEffect(React.useCallback(() => {
     setDisplayedCaptcha(generateCaptcha());
-  }, []);
+    setSecurityCode('');
+  }, []));
+
+
+
 
   // Validation functions
   const validateNationalCode = (code) => {

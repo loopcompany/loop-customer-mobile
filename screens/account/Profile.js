@@ -1,3 +1,4 @@
+import axios from 'axios';
 import useProfileRelogin from '@hooks/useProfileRelogin';
 import AddressBuildingFields from '@components/AddressBuildingFields';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -19,8 +20,8 @@ import { isLocalUri, showToastOrAlert, langIsRTL } from '@helpers/Common';
 import DatePickerModal from '@components/DatePickerModal';
 import { Ionicons } from '@expo/vector-icons';
 import OrganizationProfile from './OrganizationProfile';
-import * as ImagePicker from 'expo-image-picker';
-import { imageUri } from '@services/URL';
+import ProfilePhotoControls from '@components/ProfilePhotoControls';
+import { imageUri, uri } from '@services/URL';
 import { createStyles } from '@styles/NewStyles';
 import LocationPicker from '@components/LocationPicker';
 import { fetchUser } from '@slices/userSlice';
@@ -36,11 +37,11 @@ export default function Profile() {
     const { logoutWithConfirmation, logoutFromAllDevicesWithConfirmation, isLoggingOut } = useLogout();
   const profileRelogin=useProfileRelogin('individual');
     const [datePickerModal, setDatePickerModal] = useState(false);
-    const [checkingUserType, setCheckingUserType] = useState(true);
-    const [userType, setUserType] = useState(null);
     const [pickedImageUri, setPickedImageUri] = useState(null);
-    // Get user type from Redux
-    const userTypeFromRedux = useSelector(state => state.auth.userType);
+    const [photoPreview, setPhotoPreview] = useState(false);
+    const [removeProfilePhoto, setRemoveProfilePhoto] = useState(false);
+    const [selectedProvince, setSelectedProvince] = useState(null);
+    const [selectedCity, setSelectedCity] = useState(null);
     const user = useSelector(state => state.user?.data)
     const token = useSelector(state => state.auth?.token)
     // Profile data states 
@@ -115,22 +116,17 @@ export default function Profile() {
         return fullUrl;
     };
 
-    // Check user type on mount
-    useEffect(() => {
-        if (user?.account_type) {
-            setUserType(user?.account_type)
-        }
-    }, [user?.account_type]);
+    const accountType = user?.account_type;
+    const isIndividual = accountType === 'individual' || accountType === 'indiviual';
 
-
-    // Load profile data on component mount
+    // Load the individual profile only after its account type is known.
     useEffect(() => {
-        if (userType === 'individual' || !userType) {
+        if (isIndividual) {
             loadProfile();
             loadAutoLoginStatus();
             generateCaptcha(); // Generate a fresh captcha on component mount
         }
-    }, [userType]);
+    }, [isIndividual]);
 
     // Load auto-login status
     const loadAutoLoginStatus = async () => {
@@ -167,38 +163,6 @@ export default function Profile() {
         } catch (error) {
             console.log('Error toggling auto-login:', error);
             showToastOrAlert(t('Error changing settings'));
-        }
-    };
-
-    // Pick profile image
-    const pickProfileImage = async () => {
-        try {
-            // Request permission
-            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-            if (status !== 'granted') {
-                showToastOrAlert(t('Gallery access is required to select a photo'));
-                return;
-            }
-
-            // Launch image picker
-            const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: 'images',
-                allowsEditing: true,
-                aspect: [1, 1],
-                quality: 0.8,
-            });
-
-            if (!result.canceled && result.assets && result.assets.length > 0) {
-                const selectedImage = result.assets[0];
-                console.log('📷 Selected image URI:', selectedImage.uri);
-                console.log('📱 Platform:', Platform.OS);
-                setProfileImage(selectedImage.uri);
-                setPickedImageUri(selectedImage.uri);
-                showToastOrAlert(t('Image selected. To save, click Save Profile Information button'));
-            }
-        } catch (error) {
-            console.log('Error picking image:', error);
-            showToastOrAlert(t('Error selecting image'));
         }
     };
 
@@ -246,6 +210,27 @@ export default function Profile() {
             showToastOrAlert(t('Error loading profile information'));
         }
     };
+    const savedRegionId = typeof profileData.region_id === 'object' ? null : profileData.region_id;
+    useEffect(() => {
+        if (!savedRegionId) return;
+        const controller = new AbortController();
+        axios.get(`${uri}/locations/details`, {
+            params: { region_id: savedRegionId },
+            signal: controller.signal,
+        }).then(({ data }) => {
+            if (controller.signal.aborted || !data.data?.region) return;
+            const { province, city, region } = data.data;
+            setSelectedProvince(province);
+            setSelectedCity(city);
+            setProfileData((previous) => previous.region_id === savedRegionId
+                ? { ...previous, region_id: region }
+                : previous);
+        }).catch((error) => {
+            if (!controller.signal.aborted) console.warn('Could not load the saved region', error);
+        });
+        return () => controller.abort();
+    }, [savedRegionId]);
+
     const validateForm = () => {
         const errors = {};
 
@@ -399,7 +384,7 @@ export default function Profile() {
                     }
                 } else {
                     // بدون عکس - فقط JSON
-                    const updateData = {};
+                    const updateData = removeProfilePhoto ? { remove_profile_photo: true } : {};
                     Object.keys(profileData).forEach(key => {
                         if (key == 'region_id') {
                             if (profileData[key]?.id) {
@@ -428,6 +413,7 @@ export default function Profile() {
                     const response = await userAPI.updateProfile(updateData);
 
                     if (response.success) {
+                        setRemoveProfilePhoto(false);
                         if(await profileRelogin(response)) return;
                         showToastOrAlert(response.message);
 
@@ -584,7 +570,7 @@ export default function Profile() {
     };
 
     // Show loading while checking user type
-    if (!user?.account_type) {
+    if (!accountType) {
 
         return (
             <SafeAreaView edges={{ top: 'off', bottom: 'off' }} style={[NewStyles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -595,7 +581,7 @@ export default function Profile() {
     }
 
     // Show OrganizationProfile for organization users
-    if (userType !== 'individual') { 
+    if (!isIndividual) {
         return <OrganizationProfile />;
     }
 
@@ -604,14 +590,15 @@ export default function Profile() {
         <SafeAreaView edges={{ top: 'off', bottom: 'off' }} style={NewStyles.container}>
             <ScreenHeaders title={t("My Profile")} />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior='padding'>
-                <ScrollView contentContainerStyle={styles.container}>
+                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
 
 
                     {/* Profile Image Section */}
                     <View style={styles.profileImageContainer}>
                         <TouchableOpacity
                             style={styles.profileImageWrapper}
-                            onPress={pickProfileImage}
+                            onPress={() => setPhotoPreview(true)}
+                            disabled={!profileImage}
                         >
                             {profileImage ? (
                                 <Image
@@ -627,9 +614,21 @@ export default function Profile() {
                             )}
 
                         </TouchableOpacity>
-                        <Text style={[NewStyles.text10, { textAlign: 'center', marginTop: 10, fontSize: 12, color: themeColor10.bgColor(0.6) }]}>
-                            {t('Click to change profile picture')}
-                        </Text>
+                        <ProfilePhotoControls
+                            uri={profileImage ? getImageUrl(profileImage) : null}
+                            preview={photoPreview}
+                            onClose={() => setPhotoPreview(false)}
+                            onPick={({ uri }) => {
+                                setProfileImage(uri);
+                                setPickedImageUri(uri);
+                                setRemoveProfilePhoto(false);
+                            }}
+                            onRemove={() => {
+                                setProfileImage(null);
+                                setPickedImageUri(null);
+                                setRemoveProfilePhoto(true);
+                            }}
+                        />
                     </View>
 
                     <View style={{ gap: 10 }}>
@@ -742,15 +741,17 @@ export default function Profile() {
                         <View style={{ flex: 1 }}>
                             <Text style={NewStyles.text10}>{t('District')}</Text>
                             <LocationPicker
-                                selectedProvince={null}
-                                selectedCity={null}
-                                selectedRegion={profileData.region_id}
-                                onProvinceChange={(province) => {
-
-                                }}
-                                onCityChange={(city) => { }}
+                                selectedProvince={selectedProvince}
+                                selectedCity={selectedCity}
+                                selectedRegion={typeof profileData.region_id === 'object' ? profileData.region_id : null}
+                                onProvinceChange={setSelectedProvince}
+                                onCityChange={setSelectedCity}
                                 onRegionChange={(region) => {
-                                    setProfileData(prev => ({ ...prev, region_id: region }))
+                                    setProfileData((previous) => ({
+                                        ...previous,
+                                        region_id: region || '',
+                                        city: region && selectedCity ? selectedCity.title : previous.city,
+                                    }));
                                 }}
                                 errors={{
 

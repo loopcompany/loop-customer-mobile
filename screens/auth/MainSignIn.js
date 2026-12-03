@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useState, useReducer, useMemo, useEffect } from "react";
 import {
     View,
@@ -73,6 +74,10 @@ const formReducer = (state, action) => {
 
 export default function MainSignIn({ navigation }) {
     const [state, dispatch] = useReducer(formReducer, initialState);
+    useFocusEffect(React.useCallback(() => {
+      dispatch({ type: 'GENERATE_CAPTCHA' });
+    }, [dispatch]));
+
     const hashApp = useSelector(state => state.hashApp?.hash)
     // console.log(hashApp?.[0]);
 

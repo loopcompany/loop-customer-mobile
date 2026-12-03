@@ -17,7 +17,6 @@ import OrderItem from '@components/OrderItem';
 import BlankScreen from '@components/BlankScreen';
 import Loader from '@components/Loader';
 import { createStyles } from '@styles/NewStyles';
-import Button from '@components/Button';
 import { langIsRTL } from '@helpers/Common';
 
 function OrdersScreen({ navigation }) {
@@ -27,7 +26,8 @@ function OrdersScreen({ navigation }) {
   const orders = useSelector(state => state.orders?.data);
   const orderLoader = useSelector(state => state.orders?.loading);
   const user = useSelector(state => state.user?.data);
-  const [showStatusOptions, setShowStatusOptions] = useState(false);
+  const userType = useSelector(state => state.auth.userType);
+  const home = userType === 'organization' ? 'List' : 'FolderScreen';
   const NewStyles = useMemo(
     () => createStyles(i18n.language),
     [i18n.language]
@@ -43,6 +43,7 @@ function OrdersScreen({ navigation }) {
   const [tempFromDate, setTempFromDate] = useState(null);
   const [tempToDate, setTempToDate] = useState(null);
   const [tempStatus, setTempStatus] = useState(null);
+  const statusTint = { 0: "#fff2cc", 1: "#e1efff", 2: "#dff6e7" };
   const [showFromPicker, setShowFromPicker] = useState(false);
   const [showToPicker, setShowToPicker] = useState(false);
 
@@ -115,7 +116,7 @@ function OrdersScreen({ navigation }) {
       const onBackPress = () => {
         navigation.reset({
           index: 0,
-          routes: [{ name: 'FolderScreen' }],
+          routes: [{ name: home }],
         });
         return true;
       };
@@ -123,7 +124,7 @@ function OrdersScreen({ navigation }) {
       const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
 
       return () => subscription.remove(); // ✅ درست
-    }, [])
+    }, [home, navigation])
   );
   if (orderLoader && !refreshing) {
     return (
@@ -138,7 +139,7 @@ function OrdersScreen({ navigation }) {
         onBackPress={() => {
           navigation.reset({
             index: 0,
-            routes: [{ name: 'FolderScreen' }],
+            routes: [{ name: home }],
           });
         }}
       />
@@ -217,18 +218,14 @@ function OrdersScreen({ navigation }) {
               {/* انتخاب وضعیت */}
               <View style={styles.statusContainer}>
 
-                <Button
-                  title={t('Order Status')}
-                  onPress={() => {
-                    setShowStatusOptions(pre => !pre)
-                  }}
-                />
-                {showStatusOptions && <View style={styles.statusButtons}>
-                  {[null, 0, 1, 2, 3].map((statusValue) => (
+                <Text style={NewStyles.title10}>{t('Order Status')}</Text>
+                <View style={styles.statusButtons}>
+                  {[null, 0, 1, 2].map((statusValue) => (
                     <TouchableOpacity
-                      key={statusValue}
+                      key={statusValue ?? 'all'}
                       style={[
                         styles.statusBtn,
+                        tempStatus !== statusValue && statusValue !== null && { backgroundColor: statusTint[statusValue] },
                         tempStatus === statusValue && styles.statusBtnActive
                       ]}
                       onPress={() => setTempStatus(statusValue)}
@@ -239,7 +236,7 @@ function OrdersScreen({ navigation }) {
                       ]}> {getStatusText(statusValue)} </Text>
                     </TouchableOpacity>
                   ))}
-                </View>}
+                </View>
               </View>
 
               {/* از تاریخ */}

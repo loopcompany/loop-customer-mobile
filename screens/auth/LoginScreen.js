@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useState, useReducer,useMemo } from "react";
 import { Text, TextInput, Image, Platform, StyleSheet, ScrollView, View, TouchableOpacity, KeyboardAvoidingView, } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -70,6 +71,10 @@ const formReducer = (state, action) => {
 
 export default function LoginScreen({ navigation }) {
   const [state, dispatch] = useReducer(formReducer, initialState);
+  useFocusEffect(React.useCallback(() => {
+    dispatch({ type: 'GENERATE_CAPTCHA' });
+  }, [dispatch]));
+
   const reduxDispatch = useDispatch();
   const { t, i18n } = useTranslation();
   const isRTL = langIsRTL(i18n.language);

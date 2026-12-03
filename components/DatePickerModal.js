@@ -1,12 +1,11 @@
 import { View, Modal, StyleSheet, TouchableWithoutFeedback, Text, TouchableOpacity } from 'react-native';
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import DatePicker, { getFormatedDate } from 'react-native-modern-datepicker';
 
 import NewStyles from '@styles/NewStyles';
 import { themeColor1, themeColor10, themeColor4, themeColor6 } from '@theme/Color';
 import Button from './Button';
-import i18n from 'i18next'
 import { Ionicons } from '@expo/vector-icons';
 
 // Pre-calculate colors outside component to prevent re-renders
@@ -33,14 +32,15 @@ const DatePickerModal = React.memo(function DatePickerModal({
     maximumDate = null,  // تاریخ حداکثر (اختیاری),
     onDateChange
 }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const isGregorian = i18n.language !== 'fa';
 
     const date = useMemo(() => new Date(), []);
 
     // محاسبه تاریخ جاری به صورت شمسی
     const currentDate = useMemo(() =>
-        getFormatedDate(new Date(date.getTime()), i18n.language == 'fa' ? 'jYYYY/jMM/jDD' : 'YYYY-MM-DD'),
-        [date]);
+        getFormatedDate(new Date(date.getTime()), isGregorian ? 'YYYY/MM/DD' : 'jYYYY/jMM/jDD'),
+        [date, isGregorian]);
 
     // اگر maximumDate پاس نشده، از تاریخ امروز استفاده کن
     const maxDate = useMemo(() => {
@@ -51,6 +51,23 @@ const DatePickerModal = React.memo(function DatePickerModal({
     const minDate = useMemo(() => {
         return minimumDate || undefined;
     }, [minimumDate]);
+
+    const [selectingMonth, setSelectingMonth] = useState(false);
+    const [visibleMonth, setVisibleMonth] = useState(null);
+
+    useEffect(() => {
+        if (!datePickerModal) {
+            setSelectingMonth(false);
+            setVisibleMonth(null);
+        }
+    }, [datePickerModal, isGregorian]);
+
+    const selectMonth = useCallback((monthYear) => {
+        const [year, month] = monthYear.split(' ');
+        if (!year || !month) return;
+        setVisibleMonth(`${year}/${month}/01`);
+        setSelectingMonth(false);
+    }, []);
 
     // Memoized callbacks to prevent infinite re-renders
     const handleRequestClose = useCallback(() => {
@@ -94,18 +111,28 @@ const DatePickerModal = React.memo(function DatePickerModal({
                                 color={themeColor6.bgColor(1)}
                             />
                         </TouchableOpacity>
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            onPress={() => setSelectingMonth((value) => !value)}
+                            style={styles.monthToggle}
+                        >
+                            <Text style={styles.monthToggleText}>
+                                {selectingMonth ? t('Select Date') : t('انتخاب سال و ماه')}
+                            </Text>
+                        </TouchableOpacity>
                         <View style={styles.calendarContainer}>
                             <DatePicker
-                                mode='calendar'
-                                isGregorian={i18n.language !== 'fa'}
+                                key={`${isGregorian}-${selectingMonth}-${visibleMonth || ''}`}
+                                mode={selectingMonth ? 'monthYear' : 'calendar'}
+                                isGregorian={isGregorian}
                                 options={DATE_PICKER_OPTIONS}
                                 style={styles.calendar}
                                 selected={birthDate}
-                                current={isCurrentDate ? isCurrentDate : currentDate}
+                                current={visibleMonth || isCurrentDate || currentDate}
                                 minimumDate={minDate}
                                 maximumDate={maxDate}
                                 onDateChange={handleDateChange}
-                                onMonthYearChange={handleMonthYearChange}
+                                onMonthYearChange={selectingMonth ? selectMonth : handleMonthYearChange}
                                 onSelectedChange={handleSelectedChange}
                             />
                         </View>
@@ -150,6 +177,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         maxWidth: 400
     },
+    monthToggle: { alignSelf: 'center', paddingHorizontal: 10, paddingVertical: 6 },
+    monthToggleText: { color: MAIN_COLOR, fontFamily: 'VazirBold' },
     calendarContainer: {
         width: '100%',
         aspectRatio: 1,

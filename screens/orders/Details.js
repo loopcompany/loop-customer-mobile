@@ -40,6 +40,18 @@ const OrderDetail = ({ data, renderRow, totalDiscountedPrice, totalPrice, t, sty
     const { i18n } = useTranslation()
 
 
+    const location = data?.user_address ?? data?.address;
+    const contactName = location?.full_name || [location?.fname, location?.lname].filter(Boolean).join(' ');
+    const contactNumbers = [...new Set([location?.mobile, location?.telephone].filter(Boolean))];
+    const locationText = [
+        location?.city,
+        location?.region && `${t('Region')} ${location.region}`,
+        location?.number && `${t('Number')} ${location.number}`,
+        location?.unit && `${t('Unit')} ${location.unit}`,
+        location?.floor && `${t('Floor')} ${location.floor}`,
+        typeof location === 'string' ? location : location?.address,
+    ].filter(Boolean).join(' - ');
+
     return (
 
         <View style={[{ backgroundColor: themeColor4.bgColor(1), width: '90%', alignSelf: 'center', paddingBottom: 10, marginBottom: 10 }, NewStyles.border10]}>
@@ -91,8 +103,9 @@ const OrderDetail = ({ data, renderRow, totalDiscountedPrice, totalPrice, t, sty
                 <View style={[NewStyles.row, NewStyles.border10, { gap: 10 }]}>
                     <Ionicons name={'ellipse'} size={10} color={themeColor0.bgColor(0.5)} />
                     <View>
-                        <Text style={[NewStyles.text10, { flex: 1 }]}>{data?.user_address?.city + ' - ' + t("Region") + ' ' + data?.user_address?.region + ' - ' + t("Number") + ' ' + data?.user_address?.number + ' - ' + t("Unit") + ' ' + data?.user_address?.unit + ' - ' + t("Floor") + ' ' + data?.user_address?.floor + ' - ' + data?.user_address?.address}</Text>
-                        <Text style={[NewStyles.text10, { flex: 1 }]}>{data?.user_address?.fname + ' - ' + data?.user_address?.lname + ' - ' + data?.user_address?.telephone}</Text>
+                        <Text style={NewStyles.text10}>{locationText || t('Not specified')}</Text>
+                        {!!contactName && <Text style={NewStyles.text10}>{contactName}</Text>}
+                        {!!contactNumbers.length && <Text style={NewStyles.text10}>{contactNumbers.join(' / ')}</Text>}
                     </View>
                 </View>
             </View>
@@ -517,6 +530,7 @@ function Details({ route, navigation }) {
     ), []);
     const minPrice = useSelector(state => state.minPrice?.data)
     const settlementBalance = data?.payment_method === 'remaining' ? data?.remaining_amount : null;
+    const pendingReceipt = Number(data?.pending_receipt_amount ?? 0);
     if (data.length <= 0) { return <Loader /> }
 
 
@@ -813,7 +827,11 @@ function Details({ route, navigation }) {
                                 <Text style={NewStyles.text10}>{formatPrice(user?.wallet ?? 0)} {t("Tomans")}</Text>
                             </View>}
 
-                            {data?.payment_status == 0 ? (
+                            {pendingReceipt > 0 ? (
+                                <View style={styles.noticeBox}>
+                                    <Text style={NewStyles.text10}>{t('در انتظار تأیید ادمین')}: {formatPrice(pendingReceipt)} {t('Tomans')}</Text>
+                                </View>
+                            ) : data?.payment_status == 0 ? (
                                 <>
                                     <View style={[NewStyles.row, { gap: 10 }]}>
                                         <View style={[{ flex: 1 }, NewStyles.center]}>

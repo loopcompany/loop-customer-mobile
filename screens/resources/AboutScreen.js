@@ -32,7 +32,7 @@ export default function AboutScreen() {
   const styles = useMemo(() => createLocalStyles(NewStyles), [NewStyles]);
   useEffect(() => {
     loadTerms();
-  }, [isRefreshing]);
+  }, [isRefreshing, i18n.language]);
 
   const loadTerms = async () => {
     try {

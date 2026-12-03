@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { useDispatch } from 'react-redux';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { setToken, setUserType } from '@slices/authSlice';
 import { fetchUser } from '@slices/userSlice';
@@ -47,6 +48,9 @@ const SPLASH_MAX_MS = 20000;
 
 export default function Landing({ navigation }) {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
+  const [logoDone, setLogoDone] = useState(false);
+  const [logoMuted, setLogoMuted] = useState(false);
   const mountedRef=React.useRef(true);
   useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;};},[]);
   const [checking, setChecking] = useState(true);
@@ -74,6 +78,10 @@ export default function Landing({ navigation }) {
     player.audioMixingMode = 'doNotMix';
     if (Platform.OS !== 'web') player.play();
   });
+  const toggleLogoSound = () => {
+    player.muted = !player.muted;
+    setLogoMuted(player.muted);
+  };
   // ریشه‌ی صفحه؛ روی وب همان div است و تگ <video> داخلش پیدا می‌شود.
   const rootRef = React.useRef(null);
   // روی وب: مرورگر صدا را مسدود کرد و ویدیو بی‌صدا پخش می‌شود تا کاربر لمس کند.
@@ -102,6 +110,7 @@ export default function Landing({ navigation }) {
     // هم رویداد پایان ویدیو و هم تایم‌اوت می‌توانند این را صدا بزنند؛ فقط یک بار اجرا شود.
     if (startedRef.current) return;
     startedRef.current = true;
+    setLogoDone(true);
     try {
       // Use TokenManager to check authentication
       const authStatus = await TokenManager.isAuthenticated();
@@ -115,11 +124,9 @@ export default function Landing({ navigation }) {
       // Temporary network failures preserve an existing session. An actual 401
       // removes the token through the shared interceptor/TokenManager.
       if ((await TokenManager.getToken()) !== authStatus.token) {navigateToWelcome(); return;}
-      const profile=fetchUser.fulfilled.match(result) ? result.payload : authStatus.user;
-      const storedType=await AsyncStorage.getItem('userType');
-      const accountType=profile?.account_type;
-      dispatch(setUserType(accountType ? (['individual','indiviual'].includes(accountType)?'individual':'organization') : (storedType || 'individual')));
-      navigateToMainApp();
+      const profile = fetchUser.fulfilled.match(result) ? result.payload : authStatus.user;
+      const storedType = await AsyncStorage.getItem('userType');
+      navigateToMainApp(profile?.account_type, storedType);
 
     } catch (error) {
       navigateToWelcome();
@@ -138,7 +145,14 @@ export default function Landing({ navigation }) {
   };
 
   // Signed-in sessions open the dashboard; guests retain both sign-in paths.
-  const navigateToMainApp = () => settle('List');
+  const navigateToMainApp = (accountType, storedType) => {
+    if (settledRef.current || !mountedRef.current) return;
+    const userType = accountType
+      ? (['individual', 'indiviual'].includes(accountType) ? 'individual' : 'organization')
+      : (storedType === 'organization' ? 'organization' : 'individual');
+    dispatch(setUserType(userType));
+    settle(userType === 'organization' ? 'List' : 'FolderScreen');
+  };
   const navigateToWelcome = () => settle('Welcome');
 
 
@@ -191,8 +205,19 @@ export default function Landing({ navigation }) {
         `[Landing] auth check exceeded budget — continuing as ${storedToken ? 'signed in' : 'guest'}`
       );
 
-      if (storedToken) navigateToMainApp();
-      else navigateToWelcome();
+      if (storedToken) {
+        const [profile, storedType] = await Promise.all([
+          TokenManager.getUserData(),
+          AsyncStorage.getItem('userType'),
+        ]);
+        if ((await TokenManager.getToken()) === storedToken) {
+          navigateToMainApp(profile?.account_type, storedType);
+        } else {
+          navigateToWelcome();
+        }
+      } else {
+        navigateToWelcome();
+      }
     }, SPLASH_MAX_MS);
 
     return () => {
@@ -204,6 +229,7 @@ export default function Landing({ navigation }) {
   useEffect(() => {
     const subscription = player.addListener('statusChange', ({ status, error }) => {
 
+      if (status === 'error') setLogoDone(true);
       console.log('Player status changed: ', error);
     });
 
@@ -273,6 +299,16 @@ export default function Landing({ navigation }) {
         player={player}
         contentFit={landscapeWeb ? 'contain' : 'cover'}
       />
+      {Platform.OS === 'android' && !logoDone && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={logoMuted ? 'پخش صدای لوگوموشن' : 'قطع صدای لوگوموشن'}
+          onPress={toggleLogoSound}
+          style={[styles.logoSoundButton, { bottom: insets.bottom + 16 }]}
+        >
+          <Ionicons name={logoMuted ? 'volume-mute' : 'volume-high'} size={22} color="#fff" />
+        </Pressable>
+      )}
       {soundBlocked ? (
         <View pointerEvents="none" style={styles.soundHint}>
           <Ionicons name="volume-high" size={18} color={colors.white.color} />
@@ -303,6 +339,13 @@ const styles = StyleSheet.create({
   // اسکرول افقی و عمودی نشان می‌داد. با `100%` این اتفاق نمی‌افتد و روی نیتیو
   // هم دقیقاً همان absoluteFill است.
   // راهنمای «برای صدا لمس کنید» (فقط وب، وقتی مرورگر صدا را مسدود کرده).
+  logoSoundButton: {
+    position: 'absolute',
+    right: 24,
+    padding: 12,
+    backgroundColor: '#17334f',
+    borderRadius: 12,
+  },
   soundHint: {
     position: 'absolute',
     bottom: spacing.huge,

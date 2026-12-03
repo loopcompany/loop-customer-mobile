@@ -1,3 +1,4 @@
+import { useMenu } from '@contexts/MenuContext';
 import useRealtimeRefresh from '../hooks/useRealtimeRefresh';
 // RateListScreen.js
 import React, { useState, useEffect, useMemo } from 'react';
@@ -28,6 +29,7 @@ import { useSelector } from 'react-redux';
 
 
 export default function RateCategory() {
+  const { footerSpace } = useMenu();
   useRealtimeRefresh(["catalog"], () => fetchLetterRates());
   const { t, i18n } = useTranslation();
   const NewStyles = useMemo(
@@ -107,7 +109,7 @@ export default function RateCategory() {
           data={rates}
           renderItem={renderItem}
           keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, { paddingBottom: 16 + footerSpace }]}
         />
       </View>
 
